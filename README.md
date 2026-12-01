@@ -36,7 +36,7 @@ python scripts/download_historical_weather.py \
   --output data/external/era5_daily.csv
 ```
 
-The downloader writes:
+Use `--timezone auto` (the default) to resolve the timezone from the coordinates. To override it, pass an IANA name such as `--timezone Europe/Paris`.\n\nThe downloader writes:
 - `data/external/era5_daily.csv`
 - `data/external/era5_daily.metadata.json`
 
