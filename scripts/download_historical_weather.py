@@ -38,14 +38,17 @@ def fetch_daily_weather(
     start_date: str,
     end_date: str,
     location_label: str,
+    timezone: str = "auto",
 ):
-    """Fetch ERA5 daily values and return a normalized frame and provenance."""
+    """Fetch ERA5 daily values in an automatic or explicitly requested timezone."""
     if not -90 <= latitude <= 90:
         raise ValueError("latitude must be between -90 and 90")
     if not -180 <= longitude <= 180:
         raise ValueError("longitude must be between -180 and 180")
     if not isinstance(location_label, str) or not location_label.strip():
         raise ValueError("location_label must not be blank")
+    if not isinstance(timezone, str) or not timezone.strip():
+        raise ValueError("timezone must be 'auto' or a valid IANA timezone")
 
     start = pd.Timestamp(start_date)
     end = pd.Timestamp(end_date)
@@ -60,7 +63,7 @@ def fetch_daily_weather(
         "start_date": start.date().isoformat(),
         "end_date": end.date().isoformat(),
         "daily": ",".join(DAILY_VARIABLES),
-        "timezone": "Asia/Kolkata",
+        "timezone": timezone.strip(),
         "temperature_unit": "celsius",
         "wind_speed_unit": "kmh",
         "precipitation_unit": "mm",
@@ -115,6 +118,7 @@ def fetch_daily_weather(
         "longitude_returned": payload.get("longitude"),
         "elevation_m": payload.get("elevation"),
         "timezone": payload.get("timezone"),
+        "timezone_requested": timezone.strip(),
         "requested_start_date": start.date().isoformat(),
         "requested_end_date": end.date().isoformat(),
         "returned_start_date": frame["Date"].min().date().isoformat(),
@@ -136,10 +140,12 @@ def download_weather(
     end_date: str,
     location_label: str,
     output_csv: str | Path,
+    timezone: str = "auto",
 ):
     """Fetch and persist CSV plus provenance JSON."""
     frame, metadata = fetch_daily_weather(
-        latitude, longitude, start_date, end_date, location_label
+        latitude, longitude, start_date, end_date, location_label,
+        timezone=timezone,
     )
     output = Path(output_csv)
     output.parent.mkdir(parents=True, exist_ok=True)
@@ -162,10 +168,15 @@ def main():
     parser.add_argument("--start-date", required=True, help="YYYY-MM-DD")
     parser.add_argument("--end-date", required=True, help="YYYY-MM-DD")
     parser.add_argument("--output", default="data/external/era5_daily.csv")
+    parser.add_argument(
+        "--timezone",
+        default="auto",
+        help="Timezone for daily boundaries: 'auto' (coordinate-based) or an IANA name such as Europe/London",
+    )
     args = parser.parse_args()
     frame, metadata, metadata_path = download_weather(
         args.latitude, args.longitude, args.start_date, args.end_date,
-        args.location_label, args.output,
+        args.location_label, args.output, timezone=args.timezone,
     )
     print(f"Saved {len(frame)} daily records to {args.output}")
     print(f"Saved provenance metadata to {metadata_path}")
