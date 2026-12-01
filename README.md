@@ -1,5 +1,10 @@
 # Weather Data Analysis and Historical Weather Analytics
 
+## GitHub Actions
+
+[![CI](https://github.com/krishankantpandey359-droid/Weather-Data-Analysis/actions/workflows/python-checks.yml/badge.svg?branch=main)](https://github.com/krishankantpandey359-droid/Weather-Data-Analysis/actions/workflows/python-checks.yml)
+
+
 This repository contains two deliberately separate analysis paths:
 
 1. The original seven-row `weather.csv` teaching example.
@@ -36,11 +41,13 @@ python scripts/download_historical_weather.py \
   --output data/external/era5_daily.csv
 ```
 
+Use `--timezone auto` (the default) to resolve the timezone from the coordinates. To override it, pass an IANA name such as `--timezone Europe/Paris`.
+
 The downloader writes:
 - `data/external/era5_daily.csv`
 - `data/external/era5_daily.metadata.json`
 
-The metadata records requested and returned coordinates, elevation, dates, timezone, ERA5 model, units, API variables and attribution.
+The metadata records requested and returned coordinates, elevation, dates, timezone, ERA5 model, units, API variables and attribution. Open-Meteo documents that `timezone=auto` resolves the local timezone from coordinates, that IANA timezone names are supported, and that daily values begin at 00:00 local time. The automated tests verify the requested timezone parameter and the returned local date sequence using mocked responses. A live multi-year request spanning daylight-saving transitions was not performed in this audit, so inspect returned dates when using long ranges across timezone transitions.
 
 ### 2. Analyze the downloaded data
 
@@ -56,7 +63,7 @@ The historical analysis validates the canonical schema, date uniqueness, finite 
 
 | Column | Unit |
 |---|---|
-| Date | Asia/Kolkata local calendar date |
+| Date | Local calendar date in the timezone returned by Open-Meteo (coordinate-based by default) |
 | Temperature_Mean_C | °C |
 | Temperature_Max_C | °C |
 | Temperature_Min_C | °C |
@@ -92,7 +99,3 @@ GitHub Actions compiles the analysis and scripts and runs both the original samp
 - `scripts/analyze_historical_weather.py`: historical CSV validation and analysis.
 - `tests/`: automated tests for both paths.
 - `docs/`: historical data workflow and source notes.
-
-## Latest GitHub Actions validation
-
-Latest successful main-branch workflow run verified on 26 November 2026: [GitHub Actions run #45800632000](https://github.com/krishankantpandey359-droid/Weather-Data-Analysis/actions/runs/45800632000). This confirms the configured automated checks, not every manual or deployment feature.
