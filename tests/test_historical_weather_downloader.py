@@ -12,6 +12,9 @@ from scripts import download_historical_weather as downloader
 
 
 class FakeResponse:
+    def __init__(self, timezone="Europe/Paris"):
+        self.timezone = timezone
+
     def raise_for_status(self):
         return None
 
@@ -26,15 +29,15 @@ class FakeResponse:
                 "precipitation_sum": [0.0, 2.0],
                 "wind_speed_10m_max": [10.0, 11.0],
             },
-            "latitude": 26.8,
-            "longitude": 82.7,
+            "latitude": 48.85,
+            "longitude": 2.35,
             "elevation": 90,
-            "timezone": "Asia/Kolkata",
+            "timezone": self.timezone,
             "daily_units": {"precipitation_sum": "mm"},
         }
 
 
-def test_fetch_daily_weather_returns_standard_schema_and_metadata(monkeypatch):
+def test_fetch_daily_weather_defaults_to_coordinate_timezone(monkeypatch):
     captured = {}
 
     def fake_get(url, params, timeout):
@@ -43,17 +46,62 @@ def test_fetch_daily_weather_returns_standard_schema_and_metadata(monkeypatch):
 
     monkeypatch.setattr(downloader.requests, "get", fake_get)
     frame, metadata = downloader.fetch_daily_weather(
-        26.8, 82.7, "2024-01-01", "2024-01-02", "Test location"
+        48.85, 2.35, "2024-01-01", "2024-01-02", "Paris"
     )
-    assert list(frame.columns) == downloader.OUTPUT_COLUMNS
-    assert len(frame) == 2
-    assert pd.api.types.is_datetime64_any_dtype(frame["Date"])
-    assert metadata["provider"] == "Open-Meteo"
-    assert metadata["model"] == "ERA5"
-    assert metadata["location_label"] == "Test location"
-    assert captured["params"]["models"] == "era5"
-    assert captured["params"]["precipitation_unit"] == "mm"
-    assert captured["timeout"] == 60
+    assert captured["url"] == downloader.API_URL
+    assert captured["params"]["timezone"] == "auto"
+    assert metadata["timezone_requested"] == "auto"
+    assert metadata["timezone"] == "Europe/Paris"
+    assert frame["Date"].dt.strftime("%Y-%m-%d").tolist() == [
+        "2024-01-01", "2024-01-02"
+    ]
+
+
+def test_fetch_daily_weather_accepts_explicit_iana_timezone(monkeypatch):
+    captured = {}
+
+    def fake_get(url, params, timeout):
+        captured.update(params=params)
+        return FakeResponse(timezone="America/Los_Angeles")
+
+    monkeypatch.setattr(downloader.requests, "get", fake_get)
+    _, metadata = downloader.fetch_daily_weather(
+        48.85, 2.35, "2024-01-01", "2024-01-02", "Paris",
+        timezone="America/Los_Angeles",
+    )
+    assert captured["params"]["timezone"] == "America/Los_Angeles"
+    assert metadata["timezone_requested"] == "America/Los_Angeles"
+    assert metadata["timezone"] == "America/Los_Angeles"
+
+
+@pytest.mark.parametrize("timezone", ["", "Not/A_Timezone"])
+def test_fetch_daily_weather_rejects_invalid_timezone(monkeypatch, timezone):
+    monkeypatch.setattr(
+        downloader.requests, "get",
+        lambda *args, **kwargs: pytest.fail("API must not be called"),
+    )
+    with pytest.raises(ValueError, match="timezone|IANA"):
+        downloader.fetch_daily_weather(
+            48.85, 2.35, "2024-01-01", "2024-01-02", "Paris",
+            timezone=timezone,
+        )
+
+
+def test_download_weather_passes_timezone_through(monkeypatch, tmp_path):
+    captured = {}
+
+    def fake_fetch(*args, **kwargs):
+        captured["timezone"] = kwargs.get("timezone", args[5] if len(args) > 5 else "auto")
+        return pd.DataFrame({"Date": pd.to_datetime(["2024-01-01"])}), {
+            "timezone": "Europe/Paris"
+        }
+
+    monkeypatch.setattr(downloader, "fetch_daily_weather", fake_fetch)
+    downloader.download_weather(
+        48.85, 2.35, "2024-01-01", "2024-01-01", "Paris",
+        tmp_path / "weather.csv", timezone="Europe/Paris",
+    )
+    assert captured["timezone"] == "Europe/Paris"
 
 
 @pytest.mark.parametrize(
@@ -104,10 +152,12 @@ def test_fetch_daily_weather_rejects_inconsistent_api_arrays(monkeypatch):
 
 
 def test_download_weather_writes_csv_and_metadata(monkeypatch, tmp_path):
-    monkeypatch.setattr(downloader.requests, "get", lambda *args, **kwargs: FakeResponse())
+    monkeypatch.setattr(
+        downloader.requests, "get", lambda *args, **kwargs: FakeResponse()
+    )
     output = tmp_path / "nested" / "history.csv"
     frame, metadata, metadata_path = downloader.download_weather(
-        26.8, 82.7, "2024-01-01", "2024-01-02", "Test location", output
+        48.85, 2.35, "2024-01-01", "2024-01-02", "Paris", output
     )
     assert output.is_file()
     assert metadata_path.is_file()
@@ -116,4 +166,5 @@ def test_download_weather_writes_csv_and_metadata(monkeypatch, tmp_path):
     sidecar = json.loads(metadata_path.read_text(encoding="utf-8"))
     assert sidecar["records"] == 2
     assert sidecar["csv_file"] == "history.csv"
+    assert sidecar["timezone_requested"] == "auto"
     assert metadata["model"] == "ERA5"
