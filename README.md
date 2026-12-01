@@ -33,6 +33,7 @@ python scripts/download_historical_weather.py \
   --location-label "Your study location" \
   --start-date 2021-01-01 \
   --end-date 2025-12-31 \
+  --timezone auto \
   --output data/external/era5_daily.csv
 ```
 
@@ -40,7 +41,9 @@ The downloader writes:
 - `data/external/era5_daily.csv`
 - `data/external/era5_daily.metadata.json`
 
-The metadata records requested and returned coordinates, elevation, dates, timezone, ERA5 model, units, API variables and attribution.
+The `--timezone` option defaults to `auto`, which asks Open-Meteo to resolve the local timezone from the supplied coordinates. You can pass an explicit IANA timezone, for example `--timezone Europe/London`. The same setting controls daily aggregation boundaries. The API documentation notes that its UTC offset is resolved at request time and held fixed across the requested range, so long periods spanning daylight-saving transitions require care.
+
+The metadata records requested and returned coordinates, elevation, dates, requested and resolved timezone, ERA5 model, units, API variables and attribution.
 
 ### 2. Analyze the downloaded data
 
@@ -56,7 +59,7 @@ The historical analysis validates the canonical schema, date uniqueness, finite 
 
 | Column | Unit |
 |---|---|
-| Date | Asia/Kolkata local calendar date |
+| Date | Local calendar date in the requested timezone (default: coordinate-resolved) |
 | Temperature_Mean_C | °C |
 | Temperature_Max_C | °C |
 | Temperature_Min_C | °C |
