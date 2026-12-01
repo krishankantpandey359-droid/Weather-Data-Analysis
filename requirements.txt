@@ -3,3 +3,4 @@ matplotlib
 numpy
 pytest
 requests
+tzdata>=2024.1
