@@ -40,7 +40,7 @@ The downloader writes:
 - `data/external/era5_daily.csv`
 - `data/external/era5_daily.metadata.json`
 
-The metadata records requested and returned coordinates, elevation, dates, timezone, ERA5 model, units, API variables and attribution.
+The metadata records requested and returned coordinates, elevation, dates, timezone, ERA5 model, units, API variables and attribution. Open-Meteo documents that its returned UTC offset is resolved at request time and held fixed across the requested range, so historical daylight-saving transitions are not applied within a single response. The date labels therefore follow the API's documented timezone behavior, not a DST-reconstructed local-time series.
 
 ### 2. Analyze the downloaded data
 
