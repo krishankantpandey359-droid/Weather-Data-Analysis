@@ -8,6 +8,7 @@ from __future__ import annotations
 import argparse
 import json
 from pathlib import Path
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 import pandas as pd
 import requests
@@ -32,20 +33,40 @@ OUTPUT_COLUMNS = [
 ]
 
 
+def _validate_timezone(timezone: str) -> str:
+    """Return 'auto' or a valid IANA timezone name."""
+    if not isinstance(timezone, str) or not timezone.strip():
+        raise ValueError("timezone must be 'auto' or a valid IANA timezone")
+    timezone = timezone.strip()
+    if timezone.lower() == "auto":
+        return "auto"
+    try:
+        ZoneInfo(timezone)
+    except (ZoneInfoNotFoundError, ValueError) as exc:
+        raise ValueError(f"Unknown IANA timezone: {timezone}") from exc
+    return timezone
+
+
 def fetch_daily_weather(
     latitude: float,
     longitude: float,
     start_date: str,
     end_date: str,
     location_label: str,
+    timezone: str = "auto",
 ):
-    """Fetch ERA5 daily values and return a normalized frame and provenance."""
+    """Fetch ERA5 daily values and return a normalized frame and provenance.
+
+    timezone='auto' asks Open-Meteo to resolve the local timezone from the
+    supplied coordinates. An explicit IANA timezone overrides it.
+    """
     if not -90 <= latitude <= 90:
         raise ValueError("latitude must be between -90 and 90")
     if not -180 <= longitude <= 180:
         raise ValueError("longitude must be between -180 and 180")
     if not isinstance(location_label, str) or not location_label.strip():
         raise ValueError("location_label must not be blank")
+    timezone = _validate_timezone(timezone)
 
     start = pd.Timestamp(start_date)
     end = pd.Timestamp(end_date)
@@ -60,7 +81,7 @@ def fetch_daily_weather(
         "start_date": start.date().isoformat(),
         "end_date": end.date().isoformat(),
         "daily": ",".join(DAILY_VARIABLES),
-        "timezone": "Asia/Kolkata",
+        "timezone": timezone,
         "temperature_unit": "celsius",
         "wind_speed_unit": "kmh",
         "precipitation_unit": "mm",
@@ -114,6 +135,7 @@ def fetch_daily_weather(
         "latitude_returned": payload.get("latitude"),
         "longitude_returned": payload.get("longitude"),
         "elevation_m": payload.get("elevation"),
+        "timezone_requested": timezone,
         "timezone": payload.get("timezone"),
         "requested_start_date": start.date().isoformat(),
         "requested_end_date": end.date().isoformat(),
@@ -136,10 +158,11 @@ def download_weather(
     end_date: str,
     location_label: str,
     output_csv: str | Path,
+    timezone: str = "auto",
 ):
     """Fetch and persist CSV plus provenance JSON."""
     frame, metadata = fetch_daily_weather(
-        latitude, longitude, start_date, end_date, location_label
+        latitude, longitude, start_date, end_date, location_label, timezone
     )
     output = Path(output_csv)
     output.parent.mkdir(parents=True, exist_ok=True)
@@ -161,11 +184,16 @@ def main():
     parser.add_argument("--location-label", required=True)
     parser.add_argument("--start-date", required=True, help="YYYY-MM-DD")
     parser.add_argument("--end-date", required=True, help="YYYY-MM-DD")
+    parser.add_argument(
+        "--timezone",
+        default="auto",
+        help="IANA timezone name (default: auto, resolved from coordinates)",
+    )
     parser.add_argument("--output", default="data/external/era5_daily.csv")
     args = parser.parse_args()
     frame, metadata, metadata_path = download_weather(
         args.latitude, args.longitude, args.start_date, args.end_date,
-        args.location_label, args.output,
+        args.location_label, args.output, args.timezone,
     )
     print(f"Saved {len(frame)} daily records to {args.output}")
     print(f"Saved provenance metadata to {metadata_path}")
