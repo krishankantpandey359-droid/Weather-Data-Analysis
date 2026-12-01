@@ -1,5 +1,10 @@
 # Weather Data Analysis and Historical Weather Analytics
 
+## GitHub Actions
+
+[![CI](https://github.com/krishankantpandey359-droid/Weather-Data-Analysis/actions/workflows/python-checks.yml/badge.svg?branch=main)](https://github.com/krishankantpandey359-droid/Weather-Data-Analysis/actions/workflows/python-checks.yml)
+
+
 This repository contains two deliberately separate analysis paths:
 
 1. The original seven-row `weather.csv` teaching example.
@@ -92,7 +97,3 @@ GitHub Actions compiles the analysis and scripts and runs both the original samp
 - `scripts/analyze_historical_weather.py`: historical CSV validation and analysis.
 - `tests/`: automated tests for both paths.
 - `docs/`: historical data workflow and source notes.
-
-## Latest GitHub Actions validation
-
-Latest successful main-branch workflow run verified on 26 November 2026: [GitHub Actions run #45800632000](https://github.com/krishankantpandey359-droid/Weather-Data-Analysis/actions/runs/45800632000). This confirms the configured automated checks, not every manual or deployment feature.
