@@ -168,3 +168,48 @@ def test_download_weather_writes_csv_and_metadata(monkeypatch, tmp_path):
     assert sidecar["csv_file"] == "history.csv"
     assert sidecar["timezone_requested"] == "auto"
     assert metadata["model"] == "ERA5"
+
+
+@pytest.mark.parametrize(
+    "field,values,message",
+    [
+        ("relative_humidity_2m_mean", [60.0, 101.0], "humidity must be between"),
+        ("precipitation_sum", [0.0, -1.0], "precipitation cannot be negative"),
+        ("wind_speed_10m_max", [10.0, -1.0], "wind speed cannot be negative"),
+        ("temperature_2m_min", [26.0, 16.0], "temperatures are inconsistent"),
+    ],
+)
+def test_fetch_daily_weather_rejects_invalid_weather_domains(
+    monkeypatch, field, values, message
+):
+    class InvalidDomainResponse(FakeResponse):
+        def json(self):
+            payload = super().json()
+            payload["daily"][field] = values
+            return payload
+
+    monkeypatch.setattr(
+        downloader.requests, "get",
+        lambda *args, **kwargs: InvalidDomainResponse(),
+    )
+    with pytest.raises(ValueError, match=message):
+        downloader.fetch_daily_weather(
+            26.8, 82.7, "2024-01-01", "2024-01-02", "Test"
+        )
+
+
+def test_fetch_daily_weather_rejects_dates_outside_requested_range(monkeypatch):
+    class OutOfRangeResponse(FakeResponse):
+        def json(self):
+            payload = super().json()
+            payload["daily"]["time"] = ["2023-12-31", "2024-01-02"]
+            return payload
+
+    monkeypatch.setattr(
+        downloader.requests, "get",
+        lambda *args, **kwargs: OutOfRangeResponse(),
+    )
+    with pytest.raises(ValueError, match="outside the requested range"):
+        downloader.fetch_daily_weather(
+            26.8, 82.7, "2024-01-01", "2024-01-02", "Test"
+        )
