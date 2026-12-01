@@ -56,7 +56,7 @@ The historical analysis validates the canonical schema, date uniqueness, finite 
 
 | Column | Unit |
 |---|---|
-| Date | Asia/Kolkata local calendar date |
+| Date | Local calendar date in the timezone returned by Open-Meteo (coordinate-based by default) |
 | Temperature_Mean_C | °C |
 | Temperature_Max_C | °C |
 | Temperature_Min_C | °C |
