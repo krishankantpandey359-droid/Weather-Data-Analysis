@@ -52,6 +52,8 @@ def test_fetch_daily_weather_returns_standard_schema_and_metadata(monkeypatch):
     assert metadata["model"] == "ERA5"
     assert metadata["location_label"] == "Test location"
     assert captured["params"]["models"] == "era5"
+    assert captured["params"]["timezone"] == "auto"
+    assert metadata["timezone_requested"] == "auto"
     assert captured["params"]["precipitation_unit"] == "mm"
     assert captured["timeout"] == 60
 
@@ -117,3 +119,49 @@ def test_download_weather_writes_csv_and_metadata(monkeypatch, tmp_path):
     assert sidecar["records"] == 2
     assert sidecar["csv_file"] == "history.csv"
     assert metadata["model"] == "ERA5"
+
+
+
+def test_fetch_daily_weather_passes_explicit_iana_timezone(monkeypatch):
+    captured = {}
+
+    def fake_get(url, params, timeout):
+        captured.update(url=url, params=params, timeout=timeout)
+        return FakeResponse()
+
+    monkeypatch.setattr(downloader.requests, "get", fake_get)
+    _, metadata = downloader.fetch_daily_weather(
+        51.5072, -0.1276, "2024-01-01", "2024-01-02",
+        "London", timezone="Europe/London",
+    )
+    assert captured["params"]["timezone"] == "Europe/London"
+    assert metadata["timezone_requested"] == "Europe/London"
+
+
+def test_fetch_daily_weather_rejects_blank_timezone_before_api_call(monkeypatch):
+    monkeypatch.setattr(
+        downloader.requests, "get",
+        lambda *args, **kwargs: pytest.fail("API must not be called"),
+    )
+    with pytest.raises(ValueError, match="timezone"):
+        downloader.fetch_daily_weather(
+            51.5072, -0.1276, "2024-01-01", "2024-01-02",
+            "London", timezone="  ",
+        )
+
+
+def test_download_weather_passes_timezone_to_fetcher(monkeypatch, tmp_path):
+    captured = {}
+
+    def fake_fetch(*args, **kwargs):
+        captured.update(kwargs)
+        return pd.DataFrame({"Date": pd.to_datetime(["2024-01-01"])}), {
+            "provider": "Open-Meteo", "model": "ERA5"
+        }
+
+    monkeypatch.setattr(downloader, "fetch_daily_weather", fake_fetch)
+    _, _, _ = downloader.download_weather(
+        51.5072, -0.1276, "2024-01-01", "2024-01-01",
+        "London", tmp_path / "weather.csv", timezone="Europe/London",
+    )
+    assert captured["timezone"] == "Europe/London"
