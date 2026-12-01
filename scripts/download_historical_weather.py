@@ -123,6 +123,19 @@ def fetch_daily_weather(
         raise ValueError("Open-Meteo response contains non-finite numeric values")
     if frame["Date"].duplicated().any():
         raise ValueError("Open-Meteo response contains duplicate dates")
+    if not frame["Date"].between(start.normalize(), end.normalize()).all():
+        raise ValueError("Open-Meteo response contains dates outside the requested range")
+    if not frame["Humidity_Mean_Percent"].between(0, 100).all():
+        raise ValueError("Open-Meteo humidity must be between 0 and 100 percent")
+    if (frame["Precipitation_Sum_mm"] < 0).any():
+        raise ValueError("Open-Meteo precipitation cannot be negative")
+    if (frame["Wind_Speed_Max_kmh"] < 0).any():
+        raise ValueError("Open-Meteo wind speed cannot be negative")
+    if (
+        (frame["Temperature_Min_C"] > frame["Temperature_Mean_C"]).any()
+        or (frame["Temperature_Mean_C"] > frame["Temperature_Max_C"]).any()
+    ):
+        raise ValueError("Open-Meteo minimum, mean and maximum temperatures are inconsistent")
 
     metadata = {
         "provider": "Open-Meteo",
