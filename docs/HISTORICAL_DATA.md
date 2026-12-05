@@ -28,6 +28,8 @@ python scripts/download_historical_weather.py \
   --output data/external/era5_daily.csv
 ```
 
+By default, `--timezone auto` asks Open-Meteo to resolve the local timezone from the supplied coordinates. You can override this with an explicit IANA timezone, for example `--timezone Asia/Kolkata`. The returned `Date` values are local calendar dates in the timezone reported by the API. They are not UTC timestamps. The downloader records both the requested timezone setting and the timezone returned by the API in the metadata sidecar.
+
 The downloader writes a CSV and a matching `.metadata.json` sidecar. The metadata preserves requested and returned coordinates, elevation, date range, timezone, variables, units, model and attribution.
 
 ## Analyze
@@ -49,7 +51,7 @@ The analysis creates:
 
 | Column | API variable | Unit |
 |---|---|---|
-| Date | time | Asia/Kolkata local calendar date |
+| Date | time | Local calendar date in the timezone returned by Open-Meteo |
 | Temperature_Mean_C | temperature_2m_mean | °C |
 | Temperature_Max_C | temperature_2m_max | °C |
 | Temperature_Min_C | temperature_2m_min | °C |
@@ -60,6 +62,7 @@ The analysis creates:
 ## Interpretation rules
 
 - The returned grid-cell coordinates can differ from the requested coordinates. Report both.
+- Report the timezone returned in the metadata sidecar. Do not label local calendar dates as UTC.
 - Do not describe reanalysis estimates as direct station observations.
 - Do not merge this external series with the original seven-row `weather.csv`; the source and measurement method are not documented for that sample.
 - Report missing-date coverage and units.
