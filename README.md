@@ -100,6 +100,6 @@ GitHub Actions compiles the analysis and scripts and runs both the original samp
 - `tests/`: automated tests for both paths.
 - `docs/`: historical data workflow and source notes.
 
-## Latest GitHub Actions validation
+## GitHub Actions status
 
-Latest successful main-branch GitHub Actions run verified on 1 December 2026: [run #46624267442](https://github.com/krishankantpandey359-droid/Weather-Data-Analysis/actions/runs/46624267442). This confirms the configured automated checks for that commit, not every manual or deployment feature.
+For the current workflow status and complete run history, see the [GitHub Actions page](https://github.com/krishankantpandey359-droid/Weather-Data-Analysis/actions). The CI badge near the top of this README links to the project's configured workflow.
