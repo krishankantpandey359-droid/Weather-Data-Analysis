@@ -63,11 +63,14 @@ def validate_live_range(
             f"Returned end date {metadata['returned_end_date']} "
             f"does not match requested {expected_end}"
         )
-    if (
-        metadata.get("timezone") in (None, "")
-        or metadata.get("timezone") in ("GMT", "UTC")
-    ):
-        raise RuntimeError("Open-Meteo did not return a usable coordinate-resolved timezone")
+    if metadata.get("timezone") in (None, ""):
+        raise RuntimeError("Open-Meteo did not return a coordinate-resolved timezone")
+    coordinate_offset_km = metadata.get("requested_to_returned_grid_offset_km")
+    if coordinate_offset_km is None or coordinate_offset_km > 50:
+        raise RuntimeError(
+            "Returned ERA5 grid coordinate is missing or more than 50 km "
+            "from the requested coordinate"
+        )
 
     analysis = analyze_historical_weather(csv_path, root / "analysis")
     result = {
@@ -79,6 +82,7 @@ def validate_live_range(
         "longitude_requested": metadata["longitude_requested"],
         "latitude_returned": metadata["latitude_returned"],
         "longitude_returned": metadata["longitude_returned"],
+        "requested_to_returned_grid_offset_km": coordinate_offset_km,
         "timezone": metadata["timezone"],
         "requested_start_date": expected_start,
         "requested_end_date": expected_end,
