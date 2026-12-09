@@ -151,6 +151,74 @@ def test_fetch_daily_weather_rejects_inconsistent_api_arrays(monkeypatch):
         downloader.fetch_daily_weather(26.8, 82.7, "2024-01-01", "2024-01-02", "Test")
 
 
+
+def test_fetch_daily_weather_reports_full_multiyear_calendar_coverage(monkeypatch):
+    dates = pd.date_range("2022-01-01", "2024-12-31", freq="D")
+
+    class MultiYearResponse(FakeResponse):
+        def json(self):
+            count = len(dates)
+            return {
+                "daily": {
+                    "time": dates.strftime("%Y-%m-%d").tolist(),
+                    "temperature_2m_mean": [20.0] * count,
+                    "temperature_2m_max": [25.0] * count,
+                    "temperature_2m_min": [15.0] * count,
+                    "relative_humidity_2m_mean": [60.0] * count,
+                    "precipitation_sum": [0.0] * count,
+                    "wind_speed_10m_max": [10.0] * count,
+                },
+                "latitude": 48.85,
+                "longitude": 2.35,
+                "elevation": 90,
+                "timezone": "Europe/Paris",
+                "daily_units": {
+                    "temperature_2m_mean": "°C",
+                    "relative_humidity_2m_mean": "%",
+                    "precipitation_sum": "mm",
+                    "wind_speed_10m_max": "km/h",
+                },
+            }
+
+    monkeypatch.setattr(
+        downloader.requests, "get",
+        lambda *args, **kwargs: MultiYearResponse(),
+    )
+    frame, metadata = downloader.fetch_daily_weather(
+        48.85, 2.35, "2022-01-01", "2024-12-31", "Paris multi-year test"
+    )
+
+    assert len(frame) == 1096
+    assert metadata["expected_calendar_days"] == 1096
+    assert metadata["returned_calendar_days"] == 1096
+    assert metadata["missing_calendar_dates"] == []
+    assert metadata["calendar_coverage_percent"] == 100.0
+    assert frame["Date"].min() == pd.Timestamp("2022-01-01")
+    assert frame["Date"].max() == pd.Timestamp("2024-12-31")
+
+
+def test_fetch_daily_weather_reports_missing_dates_without_hiding_them(monkeypatch):
+    class GappedResponse(FakeResponse):
+        def json(self):
+            payload = super().json()
+            payload["daily"]["time"] = ["2024-01-01", "2024-01-03"]
+            for variable in downloader.DAILY_VARIABLES:
+                payload["daily"][variable] = payload["daily"][variable][:1] * 2
+            return payload
+
+    monkeypatch.setattr(
+        downloader.requests, "get",
+        lambda *args, **kwargs: GappedResponse(),
+    )
+    _, metadata = downloader.fetch_daily_weather(
+        48.85, 2.35, "2024-01-01", "2024-01-03", "Paris"
+    )
+    assert metadata["expected_calendar_days"] == 3
+    assert metadata["returned_calendar_days"] == 2
+    assert metadata["missing_calendar_dates"] == ["2024-01-02"]
+    assert metadata["calendar_coverage_percent"] == round(2 / 3 * 100, 2)
+
+
 def test_download_weather_writes_csv_and_metadata(monkeypatch, tmp_path):
     monkeypatch.setattr(
         downloader.requests, "get", lambda *args, **kwargs: FakeResponse()
