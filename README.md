@@ -21,7 +21,7 @@ python -m pip install -r requirements.txt
 python weather-Data-Analysis.py
 ```
 
-The sample reports an average temperature of 25.0°C, average humidity of 66.86%, and rainfall total of 18 dataset units. The rainfall unit, provider and location are undocumented. These figures describe only the seven supplied rows.
+The sample reports an average temperature of 25.0°C, average humidity of 66.86%, and rainfall total of 18 dataset units. The rainfall unit, provider and location are undocumented. These figures describe only the seven supplied rows. The exact committed sample file is fingerprinted in `data/sample_weather_metadata.json`; its provider, location, rainfall unit, timezone, retrieval date and licence remain unknown.
 
 ## Path B: Historical ERA5 workflow
 
