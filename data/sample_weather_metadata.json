@@ -1,0 +1,29 @@
+{
+  "dataset_name": "Original seven-row weather teaching sample",
+  "file": "weather.csv",
+  "rows": 7,
+  "columns": [
+    "Date",
+    "Temperature",
+    "Humidity",
+    "Rainfall",
+    "Weather"
+  ],
+  "file_size_bytes": 222,
+  "sha256": "0d0bbc4d57fe19fcdca0ce5b71839a712284a62cdbbb13a9ccc497020e08128c",
+  "git_blob_sha": "35a3467273efeaf4c3e608012edf6a11dbdeab1f",
+  "coverage_start": "2024-01-01",
+  "coverage_end": "2024-01-07",
+  "source_provider": null,
+  "source_url": null,
+  "original_publisher": null,
+  "retrieval_date": null,
+  "source_version": null,
+  "license_status": "unknown",
+  "redistribution_permission": "unknown",
+  "rainfall_unit": null,
+  "location": null,
+  "timezone": "not recorded; the CSV contains calendar dates without timezone metadata",
+  "provenance_status": "illustrative sample; original provider, location, rainfall unit, retrieval date and licence are undocumented",
+  "interpretation": "The checksum identifies the exact committed file only. It does not establish source, accuracy, location, measurement units or reuse rights."
+}
