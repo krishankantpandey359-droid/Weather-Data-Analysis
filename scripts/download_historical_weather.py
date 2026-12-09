@@ -51,7 +51,7 @@ def _validate_timezone(timezone: str) -> str:
 
 def _parse_iso_date(value: str, field_name: str) -> pd.Timestamp:
     """Parse a calendar date in strict YYYY-MM-DD format."""
-    if not isinstance(value, str) or not re.fullmatch(r"\\d{4}-\\d{2}-\\d{2}", value):
+    if not isinstance(value, str) or not re.fullmatch(r"\d{4}-\d{2}-\d{2}", value):
         raise ValueError(f"{field_name} must use YYYY-MM-DD format")
     try:
         return pd.Timestamp(date.fromisoformat(value))
