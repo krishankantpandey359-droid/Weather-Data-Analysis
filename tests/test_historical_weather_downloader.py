@@ -1,3 +1,4 @@
+import hashlib
 import json
 import sys
 from pathlib import Path
@@ -235,6 +236,9 @@ def test_download_weather_writes_csv_and_metadata(monkeypatch, tmp_path):
     assert sidecar["records"] == 2
     assert sidecar["csv_file"] == "history.csv"
     assert sidecar["timezone_requested"] == "auto"
+    assert sidecar["csv_file_size_bytes"] == output.stat().st_size
+    assert sidecar["csv_sha256"] == hashlib.sha256(output.read_bytes()).hexdigest()
+    assert metadata["requested_to_returned_grid_offset_km"] == 0.0
     assert metadata["model"] == "ERA5"
 
 
