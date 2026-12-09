@@ -6,7 +6,9 @@ The original seven-row weather.csv remains a separate teaching example.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
+import math
 import re
 from datetime import date
 from pathlib import Path
@@ -47,6 +49,24 @@ def _validate_timezone(timezone: str) -> str:
     except (ZoneInfoNotFoundError, ValueError) as exc:
         raise ValueError(f"Unknown IANA timezone: {timezone}") from exc
     return timezone
+
+
+def _coordinate_offset_km(
+    latitude_a: float,
+    longitude_a: float,
+    latitude_b: float,
+    longitude_b: float,
+) -> float:
+    """Calculate great-circle separation between requested and returned grid coordinates."""
+    radius_km = 6371.0088
+    phi_a, phi_b = math.radians(latitude_a), math.radians(latitude_b)
+    delta_phi = math.radians(latitude_b - latitude_a)
+    delta_lambda = math.radians(longitude_b - longitude_a)
+    value = (
+        math.sin(delta_phi / 2) ** 2
+        + math.cos(phi_a) * math.cos(phi_b) * math.sin(delta_lambda / 2) ** 2
+    )
+    return 2 * radius_km * math.asin(math.sqrt(min(1.0, value)))
 
 
 def _parse_iso_date(value: str, field_name: str) -> pd.Timestamp:
@@ -154,6 +174,26 @@ def fetch_daily_weather(
         len(returned_dates) / len(expected_dates) * 100, 2
     )
 
+    returned_latitude = payload.get("latitude")
+    returned_longitude = payload.get("longitude")
+    if returned_latitude is None or returned_longitude is None:
+        raise ValueError("Open-Meteo response is missing returned grid coordinates")
+    returned_latitude = float(returned_latitude)
+    returned_longitude = float(returned_longitude)
+    if (
+        not math.isfinite(returned_latitude)
+        or not math.isfinite(returned_longitude)
+        or not -90 <= returned_latitude <= 90
+        or not -180 <= returned_longitude <= 180
+    ):
+        raise ValueError("Open-Meteo returned invalid grid coordinates")
+    coordinate_offset = _coordinate_offset_km(
+        float(latitude), float(longitude), returned_latitude, returned_longitude
+    )
+    returned_timezone = payload.get("timezone")
+    if not isinstance(returned_timezone, str) or not returned_timezone.strip():
+        raise ValueError("Open-Meteo response is missing its resolved timezone")
+
     metadata = {
         "provider": "Open-Meteo",
         "api": API_URL,
@@ -162,11 +202,12 @@ def fetch_daily_weather(
         "location_label": location_label.strip(),
         "latitude_requested": latitude,
         "longitude_requested": longitude,
-        "latitude_returned": payload.get("latitude"),
-        "longitude_returned": payload.get("longitude"),
+        "latitude_returned": returned_latitude,
+        "longitude_returned": returned_longitude,
+        "requested_to_returned_grid_offset_km": round(coordinate_offset, 3),
         "elevation_m": payload.get("elevation"),
         "timezone_requested": timezone,
-        "timezone": payload.get("timezone"),
+        "timezone": returned_timezone,
         "requested_start_date": start.date().isoformat(),
         "requested_end_date": end.date().isoformat(),
         "returned_start_date": frame["Date"].min().date().isoformat(),
@@ -203,7 +244,10 @@ def download_weather(
     output = Path(output_csv)
     output.parent.mkdir(parents=True, exist_ok=True)
     frame.to_csv(output, index=False)
+    csv_bytes = output.read_bytes()
     metadata["csv_file"] = output.name
+    metadata["csv_file_size_bytes"] = len(csv_bytes)
+    metadata["csv_sha256"] = hashlib.sha256(csv_bytes).hexdigest()
     metadata["records"] = len(frame)
     metadata_path = output.with_suffix(".metadata.json")
     metadata_path.write_text(
