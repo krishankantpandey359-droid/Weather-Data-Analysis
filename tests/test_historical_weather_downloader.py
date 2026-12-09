@@ -213,3 +213,62 @@ def test_fetch_daily_weather_rejects_dates_outside_requested_range(monkeypatch):
         downloader.fetch_daily_weather(
             26.8, 82.7, "2024-01-01", "2024-01-02", "Test"
         )
+
+
+def test_fetch_daily_weather_preserves_local_dates_across_dst_transition(monkeypatch):
+    class DstResponse(FakeResponse):
+        def json(self):
+            dates = [
+                "2024-03-29",
+                "2024-03-30",
+                "2024-03-31",
+                "2024-04-01",
+                "2024-04-02",
+            ]
+            payload = super().json()
+            payload["daily"]["time"] = dates
+            for variable in downloader.DAILY_VARIABLES:
+                payload["daily"][variable] = payload["daily"][variable][:1] * len(dates)
+            payload["timezone"] = "Europe/Paris"
+            return payload
+
+    captured = {}
+    def fake_get(url, params, timeout):
+        captured.update(params=params)
+        return DstResponse(timezone="Europe/Paris")
+
+    monkeypatch.setattr(downloader.requests, "get", fake_get)
+    frame, metadata = downloader.fetch_daily_weather(
+        48.85, 2.35, "2024-03-29", "2024-04-02", "Paris",
+        timezone="Europe/Paris",
+    )
+
+    assert captured["params"]["timezone"] == "Europe/Paris"
+    assert metadata["timezone"] == "Europe/Paris"
+    assert frame["Date"].dt.strftime("%Y-%m-%d").tolist() == [
+        "2024-03-29", "2024-03-30", "2024-03-31", "2024-04-01", "2024-04-02"
+    ]
+    assert frame["Date"].is_monotonic_increasing
+    assert not frame["Date"].duplicated().any()
+
+
+@pytest.mark.parametrize(
+    "start_date,end_date",
+    [
+        ("01/02/2024", "2024-02-02"),
+        ("2024-02-01T00:00:00", "2024-02-02"),
+        ("2024-02-30", "2024-03-01"),
+        ("2024-02-01", "02-02-2024"),
+    ],
+)
+def test_fetch_daily_weather_rejects_non_iso_or_invalid_calendar_dates(
+    monkeypatch, start_date, end_date
+):
+    monkeypatch.setattr(
+        downloader.requests, "get",
+        lambda *args, **kwargs: pytest.fail("API must not be called"),
+    )
+    with pytest.raises(ValueError, match="YYYY-MM-DD|valid calendar date"):
+        downloader.fetch_daily_weather(
+            48.85, 2.35, start_date, end_date, "Paris"
+        )
