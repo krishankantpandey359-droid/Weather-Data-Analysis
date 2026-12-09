@@ -147,6 +147,13 @@ def fetch_daily_weather(
     ):
         raise ValueError("Open-Meteo minimum, mean and maximum temperatures are inconsistent")
 
+    expected_dates = pd.date_range(start.normalize(), end.normalize(), freq="D")
+    returned_dates = pd.DatetimeIndex(frame["Date"]).normalize().unique()
+    missing_dates = expected_dates.difference(returned_dates)
+    calendar_coverage = round(
+        len(returned_dates) / len(expected_dates) * 100, 2
+    )
+
     metadata = {
         "provider": "Open-Meteo",
         "api": API_URL,
@@ -164,6 +171,12 @@ def fetch_daily_weather(
         "requested_end_date": end.date().isoformat(),
         "returned_start_date": frame["Date"].min().date().isoformat(),
         "returned_end_date": frame["Date"].max().date().isoformat(),
+        "expected_calendar_days": int(len(expected_dates)),
+        "returned_calendar_days": int(len(returned_dates)),
+        "missing_calendar_dates": [
+            value.date().isoformat() for value in missing_dates
+        ],
+        "calendar_coverage_percent": calendar_coverage,
         "daily_units": payload.get("daily_units", {}),
         "variables": DAILY_VARIABLES,
         "output_columns": OUTPUT_COLUMNS,
