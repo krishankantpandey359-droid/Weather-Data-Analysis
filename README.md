@@ -47,7 +47,7 @@ The downloader writes:
 - `data/external/era5_daily.csv`
 - `data/external/era5_daily.metadata.json`
 
-The metadata records requested and returned coordinates, elevation, dates, timezone, ERA5 model, units, API variables and attribution. Open-Meteo documents that `timezone=auto` resolves the local timezone from coordinates, that IANA timezone names are supported, and that daily values begin at 00:00 local time. The automated tests verify the requested timezone parameter and the returned local date sequence using mocked responses. A live multi-year request spanning daylight-saving transitions was not performed in this audit, so inspect returned dates when using long ranges across timezone transitions.
+The metadata records requested and returned coordinates, elevation, dates, timezone, ERA5 model, units, API variables and attribution. Open-Meteo documents that `timezone=auto` resolves the local timezone from coordinates, that IANA timezone names are supported, and that daily values begin at 00:00 local time. The automated tests verify the requested timezone parameter and the returned local date sequence using mocked responses. Automated tests include a mocked Europe/Paris date sequence spanning the daylight-saving transition. CI does not make live API requests; inspect the returned metadata and date coverage when downloading long ranges.
 
 ### 2. Analyze the downloaded data
 
