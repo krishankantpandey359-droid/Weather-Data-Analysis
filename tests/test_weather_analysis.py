@@ -1,4 +1,5 @@
 import json
+import hashlib
 import os
 import subprocess
 import sys
@@ -175,3 +176,17 @@ def test_header_whitespace_is_normalized_before_duplicate_check(tmp_path):
     result = run_script(invalid, tmp_path / "out")
     assert result.returncode != 0
     assert "duplicate column names" in result.stderr
+
+
+def test_sample_weather_metadata_fingerprints_exact_csv_bytes():
+    metadata_path = PROJECT / "data" / "sample_weather_metadata.json"
+    metadata = json.loads(metadata_path.read_text(encoding="utf-8"))
+    payload = DATA.read_bytes()
+    assert metadata["file_size_bytes"] == len(payload)
+    assert metadata["sha256"] == hashlib.sha256(payload).hexdigest()
+    assert metadata["git_blob_sha"]
+    assert metadata["rows"] == len(pd.read_csv(DATA))
+    assert metadata["source_provider"] is None
+    assert metadata["rainfall_unit"] is None
+    assert metadata["timezone"].startswith("not recorded")
+    assert metadata["license_status"] == "unknown"
