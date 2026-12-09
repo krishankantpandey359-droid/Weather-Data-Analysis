@@ -1,6 +1,7 @@
-pandas>=2.0,<3
-matplotlib>=3.7,<4
-numpy>=1.24,<3
-pytest>=7.4,<9
-requests>=2.31,<3
-tzdata>=2024.1,<2027
+# Exact direct versions observed in the successful Python 3.11 CI environment.
+pandas==3.1.2
+matplotlib==3.11.2
+numpy==2.4.6
+pytest==9.2.0
+requests==2.34.2
+tzdata==2026.6
