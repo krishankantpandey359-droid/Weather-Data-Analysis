@@ -7,6 +7,8 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
+from datetime import date
 from pathlib import Path
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
@@ -47,6 +49,16 @@ def _validate_timezone(timezone: str) -> str:
     return timezone
 
 
+def _parse_iso_date(value: str, field_name: str) -> pd.Timestamp:
+    """Parse a calendar date in strict YYYY-MM-DD format."""
+    if not isinstance(value, str) or not re.fullmatch(r"\\d{4}-\\d{2}-\\d{2}", value):
+        raise ValueError(f"{field_name} must use YYYY-MM-DD format")
+    try:
+        return pd.Timestamp(date.fromisoformat(value))
+    except ValueError as exc:
+        raise ValueError(f"{field_name} must be a valid calendar date") from exc
+
+
 def fetch_daily_weather(
     latitude: float,
     longitude: float,
@@ -68,10 +80,8 @@ def fetch_daily_weather(
         raise ValueError("location_label must not be blank")
     timezone = _validate_timezone(timezone)
 
-    start = pd.Timestamp(start_date)
-    end = pd.Timestamp(end_date)
-    if pd.isna(start) or pd.isna(end):
-        raise ValueError("start_date and end_date must be valid dates")
+    start = _parse_iso_date(start_date, "start_date")
+    end = _parse_iso_date(end_date, "end_date")
     if start > end:
         raise ValueError("start_date must be on or before end_date")
 
